@@ -1,207 +1,224 @@
-# Brain Tumor Segmentation using U-Net on BraTS2020 Dataset
+## Brain Tumor Segmentation with U-Net
 
-A deep learning implementation for multi-class brain tumor segmentation using the U-Net architecture on the BraTS2020 dataset.
-
-## Table of Contents
-- [Overview](#overview)
-- [Dataset](#dataset)
-- [Architecture](#architecture)
-- [Installation & Setup](#installation--setup)
-- [Data Preprocessing](#data-preprocessing)
-- [Model Architecture](#model-architecture)
-- [Training](#training)
-- [Results](#results)
+A controlled ablation study of loss functions and spatial context for multimodal brain tumor segmentation on BraTS 2020.
 
 ## Overview
 
-This project implements a U-Net based deep learning model for brain tumor segmentation using the BraTS2020 dataset. The model performs multi-class segmentation to identify different tumor regions including necrotic core, edema, and enhancing tumor regions in MRI scans.
+Accurate segmentation of brain tumors from multimodal MRI requires models that can distinguish tumor subregions with substantially different sizes and appearances.
 
-### Key Features
-- **Multi-modal MRI processing**: Utilizes FLAIR and T1ce modalities
-- **Multi-class segmentation**: 4-class classification (background, necrotic, edema, enhancing)
-- **U-Net architecture**: Encoder-decoder with skip connections
-- **Custom metrics**: Dice coefficient, IoU, sensitivity, specificity
+This project investigates two questions using three controlled U-Net experiments.
+
+1. Does combining cross-entropy and Dice loss improve tumor segmentation?
+2. Does incorporating neighboring MRI slices improve performance over conventional 2D segmentation?
+
+The best-performing model achieved a **mean Dice score of 0.7590** on 56 held-out patients.
+
+## Qualitative Results
+
+![Ground truth and model predictions](results/figures/qualitative_comparison.png)
+
+## Experimental Results
+
+All three models were trained for 25 epochs using the same patient-level partitions and evaluated on reconstructed patient volumes.
+
+| Experiment | Input | Loss | WT | TC | ET | Mean Dice |
+|---|---|---|---:|---:|---:|---:|
+| A | 2D | CE | 0.7295 | 0.4780 | 0.4416 | 0.5497 |
+| **B** | **2D** | **CE + Dice** | **0.8219** | **0.7631** | **0.6921** | **0.7590** |
+| C | 2.5D | CE + Dice | 0.7655 | 0.7076 | 0.6480 | 0.7070 |
+
+WT = Whole Tumor · TC = Tumor Core · ET = Enhancing Tumor
+· CE = Cross-entropy
+
+![Test Dice scores and confidence intervals](results/figures/evaluation_mean_ci.png)
+
+## Key findings
+
+- Adding Dice loss increased mean Dice by **20.93 percentage points**.
+- The combined-loss 2D model improved performance on **54 of 56 patients**
+  compared with the baseline.
+- Adding adjacent slices reduced mean Dice by **5.20 percentage points**
+  under the evaluated configuration.
+- The combined-loss 2D model achieved the highest score across
+  all three tumor regions and had the shortest training time.
 
 ## Dataset
 
-### BraTS2020 Dataset
-- **Source**: [MICCAI BraTS2020 Challenge](https://www.kaggle.com/datasets/awsaf49/brats20-dataset-training-validation)
-- **Total samples**: 369 cases (after removing corrupted samples)
-- **Data split**: 
-  - Training: ~68% 
-  - Validation: 20%
-  - Testing: 12%
-- **Modalities used**: FLAIR and T1ce (selected for optimal performance)
+The study uses 369 labeled patient volumes from the BraTS 2020 training dataset.
 
-### MRI Modalities
-- **T1**: T1-weighted images
-- **T1ce**: T1-weighted contrast-enhanced images
-- **T2**: T2-weighted images  
-- **FLAIR**: Fluid Attenuated Inversion Recovery images
+[Access the dataset on Kaggle](https://www.kaggle.com/datasets/awsaf49/brats20-dataset-training-validation)
 
-### Segmentation Classes
-- **Class 0**: Background (Not Tumor)
-- **Class 1**: Necrotic/Non-enhancing Tumor Core
-- **Class 2**: Edema
-- **Class 3**: Enhancing Tumor (remapped from original class 4)
+### MRI modalities
+
+| Modality | Description |
+|---|---|
+| T1 | T1-weighted MRI |
+| T1ce | Contrast-enhanced T1-weighted MRI |
+| T2 | T2-weighted MRI |
+| FLAIR | Fluid-attenuated inversion recovery |
+
+### Patient-level splits
+
+| Split | Patients | Percentage |
+|---|---:|---:|
+| Training | 258 | 69.9% |
+| Validation | 55 | 14.9% |
+| Testing | 56 | 15.2% |
+| **Total** | **369** | **100%** |
+
+The exact patient partitions are available in [splits/](splits/).
 
 ## Architecture
 
-### U-Net Model
-The implementation uses a classic U-Net architecture with:
-- **Encoder**: 4 downsampling blocks with Conv2D + MaxPooling
-- **Bottleneck**: 512 filters with dropout (0.2)
-- **Decoder**: 4 upsampling blocks with skip connections
-- **Output**: Softmax activation for 4-class segmentation
+The experiments use a U-Net encoder-decoder architecture with
+skip connections.
 
-### Model Specifications
-- **Input size**: 128x128x2 (FLAIR + T1ce channels)
-- **Output size**: 128x128x4 (4 segmentation classes)
-- **Total parameters**: ~31M parameters
-- **Loss function**: Categorical crossentropy
-- **Optimizer**: Adam (lr=0.001)
+### 2D U-Net
 
-## Installation & Setup
+A single axial slice from each of the four MRI modalities forms
+a four-channel input.
 
-### Requirements
+```text
+T1 ──────┐
+T1ce ────┤
+T2 ──────┼──► 240 × 240 × 4 ──► U-Net ──► Segmentation
+FLAIR ───┘
+```
+
+### 2.5D U-Net
+
+Three consecutive axial slices provide additional spatial context.
+
+```text
+Previous slice (4 channels) ──┐
+Current slice  (4 channels) ──┼──► 12 channels ──► U-Net
+Next slice     (4 channels) ──┘
+                                      │
+                                      ▼
+                            Central slice prediction
+```
+
+## Training Configuration
+
+| Configuration | Value |
+|---|---|
+| Image resolution | 240 × 240 |
+| Base filters | 16 |
+| Dropout | 0.2 |
+| Learning rate | 0.001 |
+| Batch size | 16 |
+| Epochs per experiment | 25 |
+| Training slices per patient per epoch | 48 |
+| Random seed | 42 |
+| Precision | Mixed float16 |
+| Execution environment | Kaggle GPU |
+
+### Validation performance
+
+![Validation curves](results/figures/validation_curves.png)
+
+### Computational cost
+
+| Model | Parameters | Best epoch | Training time |
+|---|---:|---:|---:|
+| A | 1,941,300 | 23 | 151.0 min |
+| B | 1,941,300 | 24 | 145.8 min |
+| C | 1,942,452 | 24 | 226.5 min |
+
+Training times include validation.
+
+Total training and validation time was approximately
+8 hours and 43 minutes.
+
+## Additional Analysis
+
+Patient-level Dice distributions
+
+![Patient distributions](results/figures/patient_distributions.png)
+
+Enhancing tumor size and segmentation performance
+
+![Enhancing tumor analysis](results/figures/et_size_vs_dice.png)
+
+Training losses
+
+![Training losses](results/figures/training_losses.png)
+
+Runtime comparison
+
+![Runtime comparison](results/figures/runtime.png)
+
+## Getting Started
+
+### Clone the repository
+
+```bash
+git clone https://github.com/apoorv19151/Brain-Tumor-Segmentation.git
+cd Brain-Tumor-Segmentation
+```
+
+### Reproduce on Kaggle
+
+1. Import the [executed notebook](notebooks/brats2020_ablation.ipynb).
+2. Attach the BraTS 2020 dataset.
+3. Enable GPU acceleration.
+4. Verify the dataset path.
+5. Configure the experiment settings.
+6. Execute the notebook from top to bottom.
+
+The full training configuration uses the following settings.
+
 ```python
-tensorflow>=2.8.0
-keras
-numpy
-pandas
-matplotlib
-scikit-learn
-opencv-python
-nibabel
-pillow
-scikit-image
-kagglehub
+RUN_MODE = "full"
+RUN_TRAINING = True
 ```
 
-### GPU Configuration
-```python
-# Automatic GPU memory growth
-gpus = tf.config.list_physical_devices('GPU')
-if gpus:
-    tf.config.experimental.set_memory_growth(gpus[0], True)
+Review the execution settings before running the full study,
+as training requires several hours of GPU time.
+
+### Local environment
+
+Python 3.11 is recommended.
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+jupyter notebook
 ```
 
-## Data Preprocessing
+Local execution requires updating Kaggle-specific paths and
+configuring compatible hardware and dependencies.
 
-### Exploratory Data Analysis (EDA)
-The code includes comprehensive EDA:
+The recorded experiment environment is available in
+[env.json](results/env.json).
 
-1. **Data Integrity Check**: Validates presence of all required files
-2. **Volume Analysis**: Examines 3D MRI volume dimensions (240×240×155)
-3. **Intensity Normalization**: Min-max scaling per volume
-4. **Multi-view Visualization**: Transverse, frontal, and sagittal views
-5. **Class Distribution**: Analysis of segmentation label distribution
+## Repository Structure
 
-### Key Preprocessing Steps
-- **Normalization**: Per-volume min-max scaling to [0,1]
-- **Slice Selection**: 100 slices per volume (starting from slice 22)
-- **Resizing**: Images resized to 128×128 for computational efficiency
-- **One-hot Encoding**: Segmentation masks converted to categorical format
-- **Class Remapping**: Original class 4 → class 3
-
-### Data Generator
-Custom Keras data generator handles:
-- Batch loading of 3D volumes
-- Real-time slice extraction and preprocessing
-- Memory-efficient training pipeline
-- Shuffle capability for better training
-
-## Model Architecture
-
-### Network Design
+```text
+Brain-Tumor-Segmentation/
+├── notebooks/          # Executed experiment notebook
+├── splits/             # Patient-level partitions
+├── results/            # Metrics and experiment artifacts
+│   ├── A_ce_2d/
+│   ├── B_ce_dice_2d/
+│   ├── C_ce_dice_25d/
+│   └── figures/
+├── requirements.txt
+├── README.md
+└── LICENSE
 ```
-Input (128, 128, 2)
-    ↓
-Encoder Block 1: Conv2D(32) → Conv2D(32) → MaxPool2D
-    ↓
-Encoder Block 2: Conv2D(64) → Conv2D(64) → MaxPool2D
-    ↓
-Encoder Block 3: Conv2D(128) → Conv2D(128) → MaxPool2D
-    ↓
-Encoder Block 4: Conv2D(256) → Conv2D(256) → MaxPool2D
-    ↓
-Bottleneck: Conv2D(512) → Conv2D(512) → Dropout(0.2)
-    ↓
-Decoder Block 1: UpSample → Conv2D(256) → Concat → Conv2D(256)
-    ↓
-Decoder Block 2: UpSample → Conv2D(128) → Concat → Conv2D(128)
-    ↓
-Decoder Block 3: UpSample → Conv2D(64) → Concat → Conv2D(64)
-    ↓
-Decoder Block 4: UpSample → Conv2D(32) → Concat → Conv2D(32)
-    ↓
-Output: Conv2D(4, activation='softmax')
-```
-
-### Custom Metrics
-The model tracks multiple evaluation metrics:
-- **Overall Dice Coefficient**: Average across all classes
-- **Class-specific Dice**: Individual metrics for necrotic, edema, enhancing
-- **Mean IoU**: Intersection over Union with argmax conversion
-- **Precision, Sensitivity, Specificity**: Standard classification metrics
-
-## Training
-
-### Training Configuration
-- **Epochs**: 35
-- **Batch size**: 1 volume per batch (100 slices total)
-- **Learning rate**: 0.001 with ReduceLROnPlateau
-- **Callbacks**:
-  - Learning rate reduction (factor=0.2, patience=2)
-  - Model checkpointing (save best weights)
-  - CSV logging for metrics tracking
-
-### Training Process
-1. **Data Loading**: Kaggle dataset download and path setup
-2. **Data Splitting**: Stratified train/validation/test split
-3. **Model Compilation**: Custom metrics and loss function setup
-4. **Training Loop**: 35 epochs with validation monitoring
-5. **Best Model Selection**: Automatic selection based on validation loss
-
-## Results
-
-### Model Performance
-The trained model achieves the following performance on the test set:
-
-**Overall Metrics:**
-- **Accuracy**: ~0.94-0.96
-- **Mean IoU**: ~0.75-0.85
-- **Overall Dice Coefficient**: ~0.80-0.85
-
-**Class-specific Performance:**
-- **Dice Coefficient (Necrotic)**: Varies based on class prevalence
-- **Dice Coefficient (Edema)**: Generally higher due to larger regions
-- **Dice Coefficient (Enhancing)**: Challenging due to small regions
-
-### Training Curves
-The code generates comprehensive training visualizations:
-- Training vs Validation Accuracy
-- Training vs Validation Loss
-- Training vs Validation Dice Coefficient
-- Training vs Validation Mean IoU
-
-### Qualitative Results
-Visual comparison includes:
-- Original FLAIR and T1ce images
-- Ground truth segmentation masks
-- Model predictions
-- Side-by-side qualitative assessment
 
 ## References
 
-- [BraTS2020 Challenge Dataset](https://www.kaggle.com/datasets/awsaf49/brats20-dataset-training-validation)
-- [Brain Tumor Segmentation using U-Net](https://www.kaggle.com/code/zeeshanlatif/brain-tumor-segmentation-using-u-net)
-- [U-Net Architecture Coursera](https://www.coursera.org/learn/convolutional-neural-networks/lecture/GIIWY/u-net-architecture)
+- [U-Net: Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597)
+- [BraTS 2020 Challenge](https://www.med.upenn.edu/cbica/brats2020/)
+- [BraTS 2020 Dataset on Kaggle](https://www.kaggle.com/datasets/awsaf49/brats20-dataset-training-validation)
+- [Original Kaggle implementation reference](https://www.kaggle.com/code/zeeshanlatif/brain-tumor-segmentation-using-u-net)
 
 ## License
 
-This repository is licensed under the [MIT License](LICENSE).
+The source code is distributed under the [MIT License](LICENSE).
+The dataset remains subject to its respective terms of use.
 
----
-
-**Note**: This implementation prioritizes FLAIR and T1ce modalities for optimal performance while maintaining computational efficiency. The model demonstrates strong performance on multi-class brain tumor segmentation tasks.
+This project is intended for research and educational purposes only.
