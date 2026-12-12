@@ -1,0 +1,4 @@
+run_id,parameters,training_minutes_including_validation,evaluation_minutes_including_loading,epochs
+A_ce_2d,1941300,151.04175252715,2.9346091314500273,25
+B_ce_dice_2d,1941300,145.80650259405,2.9122241480499724,25
+C_ce_dice_25d,1942452,226.51711862798336,3.181998567816663,25

@@ -1,0 +1,6 @@
+{
+  "split": "test",
+  "patients": 56,
+  "evaluation_seconds": 176.07654788700165,
+  "description": "Full-volume evaluation wall time, including data loading; excludes model loading."
+}

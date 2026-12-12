@@ -1,0 +1,4 @@
+role,case_id,slice_index
+Lowest B score,BraTS20_Training_321,114
+Middle-ranked B score,BraTS20_Training_138,86
+Highest B score,BraTS20_Training_115,101
