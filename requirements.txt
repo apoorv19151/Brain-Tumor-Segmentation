@@ -1,0 +1,25 @@
+# Experiment environment
+# Python 3.11.11
+
+# Deep learning
+tensorflow==2.18.0
+keras==3.5.0
+
+# Numerical computing
+numpy==1.26.4
+pandas==2.2.3
+
+# Medical imaging
+nibabel==5.3.2
+
+# Image processing and evaluation
+scikit-image
+scikit-learn
+
+# Visualization
+matplotlib
+pydot
+
+# Interactive notebooks
+jupyter
+ipython

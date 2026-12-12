@@ -1,11 +1,57 @@
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Jupyter
 .ipynb_checkpoints/
-*.pyc
+
+# macOS
 .DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Medical imaging datasets
+data/
+datasets/
 *.nii
 *.nii.gz
-*.h5
 *.tfrecord
+*.tfrecords
+
+# Model weights and checkpoints
+*.h5
+*.keras
 *.ckpt
+*.pt
+*.pth
+*.onnx
+weights/
+checkpoints/
+
+# Experiment archives
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# Generated training outputs
 logs/
-.env
+tensorboard/
+wandb/
+
+# Local experiment backups
+/brats_ablation_seed42_v1_training_backup/
+/brats_ablation_seed42_v1/
+/backups/
